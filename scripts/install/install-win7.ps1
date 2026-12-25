@@ -42,6 +42,13 @@ function Fail {
     exit 1
 }
 
+# [string]::IsNullOrWhiteSpace requires .NET 4.0; Windows 7's PowerShell 2.0
+# runs on CLR 2.0 by default, so use a .NET 2.0-compatible check instead.
+function Test-IsBlank {
+    param([string]$Value)
+    return ($null -eq $Value) -or ($Value.Trim().Length -eq 0)
+}
+
 if (-not (Test-Path -LiteralPath $CodexExe -PathType Leaf)) {
     Fail "Codex executable not found: $CodexExe"
 }
@@ -51,9 +58,9 @@ if ([System.IO.Path]::GetExtension($source) -ne ".exe") {
     Fail "Expected a .exe file, got: $source"
 }
 
-if ([string]::IsNullOrWhiteSpace($InstallDir)) {
+if (Test-IsBlank $InstallDir) {
     $base = $env:LOCALAPPDATA
-    if ([string]::IsNullOrWhiteSpace($base)) {
+    if (Test-IsBlank $base) {
         $base = Join-Path $env:USERPROFILE "AppData\Local"
     }
     $InstallDir = Join-Path $base "Programs\codex\bin"
@@ -90,7 +97,7 @@ if (-not $NoPathUpdate) {
     if ($null -eq $userPath) { $userPath = "" }
 
     $entries = @()
-    foreach ($entry in $userPath.Split(';')) {
+    foreach ($entry in ($userPath -split ';')) {
         $trimmed = $entry.Trim()
         if ($trimmed.Length -gt 0) { $entries += $trimmed }
     }
