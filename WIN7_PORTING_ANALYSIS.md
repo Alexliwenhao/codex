@@ -477,3 +477,14 @@ rg -n "\bpython\b" D:\myProject\codex\codex-rs -g "*.rs" -g "Cargo.toml"
 - 提供 `codex-win7-lite exec`、交互式 REPL、`doctor`，通过 OpenAI 兼容 Chat Completions 接口驱动模型，并暴露 `shell` 工具（`cmd.exe /D /C`，120s 超时，输出截断）执行命令与读回结果。
 - 已在本机（Win10 开发机）实测：Rust 1.70.0 构建成功；`--version`/`doctor` 正常；对本地 mock Chat Completions 服务执行 `exec "run the echo test"` 返回 `exit=0`，输出 `TOOL_OK: exit_code: 0 | stdout: | hello-from-win7-lite | stderr:`，证明完整链路可用。
 - 尚未在真实 Win7 主机上运行验证；Win7 上 HTTPS 需开启 TLS 1.2 支持（系统更新/注册表），TUI 类全屏交互仍不在 lite 范围内。
+
+### 9.2 原生 Win32 窗口界面：`codex-win7-gui.exe`
+
+为满足“有界面的 Codex”，`win7-lite/` 在保留 CLI 的同时新增一个原生窗口程序 `codex-win7-gui.exe`（`src/bin/codex-win7-gui/`，Rust 1.70，`#![windows_subsystem = "windows"]`，PE subsystem 2）：
+
+- 仅手写 `user32` / `gdi32` / `kernel32` FFI，不依赖 WebView2、Electron、.NET 或任何第三方 GUI crate；用到的 API 均为 Windows 7 SP1 已有接口（`CreateWindowExW`、`SetWindowLongPtrW`、`SendMessageW`、`PostMessageW`、`CreateFontW`、`SetProcessDPIAware` 等），导入表仅新增 `USER32.dll` 与 `GDI32.dll`。
+- 界面：API Key（密码框）、模型、接口地址、工作目录四个输入框；只读等宽字体聊天记录区；多行输入框；`新对话` / `发送 (Ctrl+Enter)` 按钮；状态栏。输入框子类化拦截 `Ctrl+Enter` 发送，`Enter` 换行。
+- 核心逻辑抽到 `src/lib.rs`，与 CLI 共用 `Config`（读取/保存 `%USERPROFILE%\.codex-lite\config.ini` + 环境变量覆盖）、`run_turn_with`、WinHTTP 和 `shell` 工具。GUI 每次发送时把四个字段保存到 `config.ini`。
+- 线程模型：UI 线程独占所有 HWND；每次发送启动工作线程（`catch_unwind` 包裹）运行 `run_turn_with`，通过 `PostMessageW(WM_APP+1)` 把 `GuiEvent` 投递回 UI 线程追加显示；请求期间禁用两个按钮。
+- 在 Win10 开发机上用 Win32 消息驱动实测：窗口/控件创建、发送任务、`[命令]`/`[输出]`/`Codex:` 追加、ANSI 剥离、按钮禁用/恢复、`config.ini` 保存、失败命令（exit_code 3 + stderr）、连接失败错误显示、`新对话` 重置、`Ctrl+Enter` 真实键盘事件均通过；并截图确认中文标签与布局正常。
+- 明确边界：该窗口是为 Win7 专门编写的轻量原生界面，**不是** ChatGPT / Codex Desktop 的原生界面。后者是 Microsoft Store 上的独立应用（包名 `OpenAI.Codex_*`），源码不在本仓库中，要求 Windows 10+（`codex app` 在 Win8 及更早系统直接报错拒绝），无法在 Win7 上安装或复用。

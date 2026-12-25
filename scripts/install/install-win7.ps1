@@ -11,11 +11,15 @@
 #
 # Optional:
 #   -InstallDir <dir>   Target directory (default: %LOCALAPPDATA%\Programs\codex\bin)
+#   -GuiExe <path>      Window GUI executable to install as codex-win7-gui.exe.
+#                       Defaults to codex-win7-gui.exe next to -CodexExe if present.
 #   -NoPathUpdate        Do not modify the user PATH
+#   -NoShortcuts         Do not create "Codex Win7 GUI" shortcuts
 #   -SkipVerify          Do not run `codex --version` after installing
 #
 # This script intentionally avoids PowerShell 3+ syntax ($PSScriptRoot,
-# Get-Content -Raw, [ordered]@{}) and PowerShell 5+ cmdlets.
+# Get-Content -Raw, [ordered]@{}) and PowerShell 5+ cmdlets, and stays ASCII
+# only so Windows 7's PowerShell 2.0 parses it correctly.
 
 param(
     [Parameter(Mandatory = $true)]
@@ -23,7 +27,11 @@ param(
 
     [string]$InstallDir,
 
+    [string]$GuiExe,
+
     [switch]$NoPathUpdate,
+
+    [switch]$NoShortcuts,
 
     [switch]$SkipVerify
 )
@@ -58,6 +66,22 @@ if ([System.IO.Path]::GetExtension($source) -ne ".exe") {
     Fail "Expected a .exe file, got: $source"
 }
 
+$guiSource = $null
+if (-not (Test-IsBlank $GuiExe)) {
+    if (-not (Test-Path -LiteralPath $GuiExe -PathType Leaf)) {
+        Fail "GUI executable not found: $GuiExe"
+    }
+    $guiSource = (Resolve-Path -LiteralPath $GuiExe).Path
+} else {
+    $siblingGui = Join-Path (Split-Path -Parent $source) "codex-win7-gui.exe"
+    if (Test-Path -LiteralPath $siblingGui -PathType Leaf) {
+        $guiSource = $siblingGui
+    }
+}
+if (($null -ne $guiSource) -and ($guiSource -ieq $source)) {
+    $guiSource = $null
+}
+
 if (Test-IsBlank $InstallDir) {
     $base = $env:LOCALAPPDATA
     if (Test-IsBlank $base) {
@@ -73,6 +97,13 @@ if (-not (Test-Path -LiteralPath $InstallDir)) {
 $target = Join-Path $InstallDir "codex.exe"
 Write-Step "Installing Codex to $target"
 Copy-Item -LiteralPath $source -Destination $target -Force
+
+$guiTarget = $null
+if ($null -ne $guiSource) {
+    $guiTarget = Join-Path $InstallDir "codex-win7-gui.exe"
+    Write-Step "Installing Codex Win7 GUI to $guiTarget"
+    Copy-Item -LiteralPath $guiSource -Destination $guiTarget -Force
+}
 
 if (-not $SkipVerify) {
     Write-Step "Verifying installation"
@@ -123,7 +154,38 @@ if (-not $NoPathUpdate) {
     }
 }
 
+if (($null -ne $guiTarget) -and (-not $NoShortcuts)) {
+    Write-Step "Creating shortcuts"
+    try {
+        $wsh = New-Object -ComObject WScript.Shell
+        $links = @()
+        $programs = [Environment]::GetFolderPath("Programs")
+        $desktop = [Environment]::GetFolderPath("Desktop")
+        if (-not (Test-IsBlank $programs)) {
+            $links += (Join-Path $programs "Codex Win7 GUI.lnk")
+        }
+        if (-not (Test-IsBlank $desktop)) {
+            $links += (Join-Path $desktop "Codex Win7 GUI.lnk")
+        }
+        foreach ($lnk in $links) {
+            $shortcut = $wsh.CreateShortcut($lnk)
+            $shortcut.TargetPath = $guiTarget
+            $shortcut.WorkingDirectory = $InstallDir
+            $shortcut.Description = "Codex Win7 GUI (chat window for codex-win7-lite)"
+            $shortcut.Save()
+            Write-Host "Created shortcut: $lnk"
+        }
+    } catch {
+        Write-Host "WARNING: could not create shortcuts: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+}
+
 Write-Step "Windows 7 environment notes"
+if ($null -ne $guiTarget) {
+    Write-Host "  * A native window GUI was installed as codex-win7-gui.exe."
+    Write-Host "    Double-click the 'Codex Win7 GUI' shortcut (Desktop / Start Menu),"
+    Write-Host "    or run `"$guiTarget`" directly."
+}
 Write-Host "  * The interactive TUI needs an ANSI-capable terminal on Windows 7:"
 Write-Host "      - ConEmu (set ConEmuANSI=ON, which ConEmu does by default), or"
 Write-Host "      - ANSICON (https://github.com/adoxa/ansicon), or"
@@ -132,3 +194,6 @@ Write-Host "  * The Windows sandbox, code mode, and Desktop app are unavailable 
 Write-Host "  * Set CODEX_HOME to change the configuration directory (default: %USERPROFILE%\.codex)."
 Write-Host ""
 Write-Host "Installed Codex to $target"
+if ($null -ne $guiTarget) {
+    Write-Host "Installed Codex Win7 GUI to $guiTarget"
+}

@@ -44,23 +44,27 @@ For a single-machine Windows 7 deployment, follow the phased plan in
    branch onto a Rust <= 1.77 baseline, or
 2. Use the standalone **`win7-lite/`** crate included on this branch: a
    Rust 1.70 (Win7-capable toolchain), `std` + WinHTTP coding agent that
-   provides `codex-win7-lite exec` / interactive REPL / `doctor` with a
-   `shell` tool (`cmd.exe /D /C`) over any OpenAI-compatible Chat Completions
+   provides a **native Win32 window GUI** (`codex-win7-gui.exe`), plus the
+   `codex-win7-lite exec` / interactive REPL / `doctor` CLI, with a `shell`
+   tool (`cmd.exe /D /C`) over any OpenAI-compatible Chat Completions
    endpoint. See `win7-lite/README.md`.
 
 ```powershell
 # Build with the Win7-capable Rust 1.70 toolchain (static CRT):
 cd win7-lite
 .\build.cmd
-# -> win7-lite\target\release\codex-win7-lite.exe (PE subsystem version 6.0)
+# -> win7-lite\target\release\codex-win7-gui.exe (PE subsystem 2 = GUI)
+# -> win7-lite\target\release\codex-win7-lite.exe (PE subsystem 3 = console)
 
 # On Windows 7:
+codex-win7-gui.exe                 # window UI: chat history, input, Send/New chat,
+                                   # API Key / model / URL / workspace fields
 codex-win7-lite.exe doctor
 set OPENAI_API_KEY=sk-...
 codex-win7-lite.exe exec "List the files and summarize this repository."
 ```
 
-The lite binary was built successfully with Rust 1.70.0 and exercised on
+The lite binaries were built successfully with Rust 1.70.0 and exercised on
 Windows 10 against:
 
 - a mock Chat Completions server: HTTP request -> `shell` tool call ->
@@ -69,15 +73,29 @@ Windows 10 against:
 - a failing `shell` command: exit code 3 and stderr were reported back to the
   model (`TOOL_OK: exit_code: 3 | stdout: | out-line | stderr: | err-line`);
 - the interactive REPL (`run the echo test`, `/exit`), exit code 0;
+- the native GUI (`codex-win7-gui.exe`), driven through Win32 messages: the
+  window and controls are created, Send/Ctrl+Enter run a turn, `[命令]` /
+  `[输出]` / `Codex:` lines with ANSI stripped are appended, buttons are
+  disabled while busy, fields are saved to `~\.codex-lite\config.ini`, a
+  failing command shows `exit_code: 3` + stderr, an unreachable endpoint
+  shows `[错误] WinHttpSendRequest failed ... (os error 12029)`, and New chat
+  resets the transcript;
 - the real `https://api.openai.com/v1/chat/completions` endpoint with an
   invalid key: the request reached OpenAI over TLS and returned HTTP 401 with
   the API's JSON error body (proving WinHTTP HTTPS works; no valid key was
   available for a full live completion).
 
-PE inspection: `OSVersion=6.0`, `SubsystemVersion=6.0`, imports only
-`WINHTTP.dll`, `ntdll.dll`, `KERNEL32.dll`, `ADVAPI32.dll`, `bcrypt.dll`
-(all present on Windows 7 SP1). It has not yet been run on a real Windows 7
-host; enable TLS 1.2 for HTTPS endpoints on Windows 7 SP1 as usual.
+PE inspection: both binaries report `OSVersion=6.0`, `SubsystemVersion=6.0`.
+Imports of the CLI: only `WINHTTP.dll`, `ntdll.dll`, `KERNEL32.dll`,
+`ADVAPI32.dll`, `bcrypt.dll`; the GUI additionally imports `USER32.dll` and
+`GDI32.dll` (all present on Windows 7 SP1; no WebView2/Electron/.NET). They
+have not yet been run on a real Windows 7 host; enable TLS 1.2 for HTTPS
+endpoints on Windows 7 SP1 as usual.
+
+The GUI is a small Win32 window written for Windows 7, **not** the ChatGPT /
+Codex Desktop app (that app is a separate Microsoft Store package whose
+source is not in this repository, and `codex app` refuses to run on
+Windows 8 or older).
 
 ## Installing on Windows 7
 
@@ -92,10 +110,14 @@ PowerShell 2.0. Use the compatibility wrapper instead:
 powershell -ExecutionPolicy Bypass -File scripts\install\install-win7.ps1 -CodexExe .\codex-win7-lite.exe
 ```
 
-The script copies the executable to `%LOCALAPPDATA%\Programs\codex\bin`,
-adds that directory to the user `PATH`, verifies that the binary can start,
-and prints the environment variables needed for an ANSI-capable terminal
-(ConEmu/ANSICON) on Windows 7.
+The script copies the executable to `%LOCALAPPDATA%\Programs\codex\bin`
+(as `codex.exe`), adds that directory to the user `PATH`, verifies that the
+binary can start, and prints the environment variables needed for an
+ANSI-capable terminal (ConEmu/ANSICON) on Windows 7. If `codex-win7-gui.exe`
+is passed with `-GuiExe` (or sits next to `-CodexExe`, as in the release
+zip), it is installed alongside as `codex-win7-gui.exe` and `Codex Win7 GUI`
+shortcuts are created on the Desktop and Start Menu (disable with
+`-NoShortcuts`).
 
 ## Verifying the compatibility layer
 
@@ -136,9 +158,9 @@ Notes:
   1.96.0).
 - Workspace verification requires the `runfiles` and `mxc-sdk` git
   dependencies; `cargo fetch --locked` was run once beforehand.
-- `win7-lite` was built with Rust 1.70.0 and its 9 unit tests pass; it was
-  exercised against the mock server and a real HTTPS endpoint on Windows 10
-  (see `win7-lite/README.md`).
+- `win7-lite` was built with Rust 1.70.0 and its 10 unit tests pass; the
+  CLI and the native Win32 GUI were exercised against the mock server and a
+  real HTTPS endpoint on Windows 10 (see `win7-lite/README.md`).
 - **Not yet verified on an actual Windows 7 SP1 x64 host/VM** — the
   development machine has no Windows 7 image available and Hyper-V management
   requires elevation not available here.
