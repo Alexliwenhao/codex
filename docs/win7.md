@@ -116,6 +116,33 @@ branches are covered by unit tests over synthetic build numbers
 `build_supports_virtual_terminal_processing`,
 `build_supports_windows_sandbox`), not by an actual Windows 7 host.
 
+### Verification status on this branch
+
+Run on Windows 10 build 26300 with the repository's pinned Rust 1.99.1
+(`cargo ... --offline --locked`):
+
+| Command | Result |
+| --- | --- |
+| `cargo test -p codex-utils-windows-version` | **5 passed, 0 failed** (includes `runtime_helpers_agree_with_detected_build`) |
+| `cargo check -p codex-utils-pty -p codex-uds -p codex-sandboxing` | **exit 0** |
+| `cargo check -p codex-core` | **exit 0** |
+| `cargo check -p codex-tui` | **exit 0** |
+| `cargo check -p codex-cli` | **exit 0** |
+
+Notes:
+
+- `cargo check -p codex-core` needs Rust 1.99.1: `codex-feedback` uses
+  `VecDeque::retain_back`, which is unavailable on older toolchains (e.g.
+  1.96.0).
+- Workspace verification requires the `runfiles` and `mxc-sdk` git
+  dependencies; `cargo fetch --locked` was run once beforehand.
+- `win7-lite` was built with Rust 1.70.0 and its 9 unit tests pass; it was
+  exercised against the mock server and a real HTTPS endpoint on Windows 10
+  (see `win7-lite/README.md`).
+- **Not yet verified on an actual Windows 7 SP1 x64 host/VM** — the
+  development machine has no Windows 7 image available and Hyper-V management
+  requires elevation not available here.
+
 ## Known limitations on Windows 7
 
 - Codex requires a Windows 10+ build artifact until the phased lite build is
