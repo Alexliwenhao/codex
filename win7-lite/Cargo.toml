@@ -1,0 +1,27 @@
+[package]
+name = "codex-win7-lite"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.70"
+license = "Apache-2.0"
+description = "Minimal Windows 7 compatible Codex-style coding agent (chat completions + shell tool)"
+publish = false
+
+# This crate is intentionally OUTSIDE the codex-rs workspace: the main
+# workspace uses edition 2024 / Rust 1.99, whose standard library does not run
+# on Windows 7. Rust 1.70 can still target Windows 7 SP1, so this standalone
+# crate is built with that toolchain (see README.md).
+[workspace]
+
+[dependencies]
+# Pinned to versions whose MSRV is <= 1.70 (newer serde_core needs Rust 1.71+).
+serde = "=1.0.197"
+serde_json = "=1.0.114"
+ryu = "=1.0.15"
+itoa = "=1.0.10"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

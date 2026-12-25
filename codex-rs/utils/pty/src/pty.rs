@@ -159,6 +159,24 @@ pub async fn spawn_process(
     }
     #[cfg(not(unix))]
     {
+        #[cfg(windows)]
+        if !conpty_supported() {
+            // Windows 7/8/8.1 and Windows 10 before 1809 do not ship ConPTY.
+            // Fall back to plain pipes so shells and non-interactive commands
+            // still run instead of failing while loading kernel32 exports.
+            log::warn!(
+                "ConPTY is not available on this Windows version; falling back to pipe-based process spawn"
+            );
+            return crate::pipe::spawn_process(
+                program,
+                args,
+                cwd,
+                env,
+                arg0,
+                inherited_fds.as_slice(),
+            )
+            .await;
+        }
         let _ = inherited_fds;
         let program = arg0.as_deref().map(OsStr::new).unwrap_or(program);
         spawn_process_portable(program, args, cwd, env, size).await

@@ -1986,6 +1986,11 @@ fn ensure_virtual_terminal_processing() -> Result<()> {
     use windows_sys::Win32::System::Console::STD_OUTPUT_HANDLE;
     use windows_sys::Win32::System::Console::SetConsoleMode;
 
+    fn ansi_wrapper_present() -> bool {
+        std::env::var("ConEmuANSI").is_ok_and(|value| value.eq_ignore_ascii_case("ON"))
+            || std::env::var_os("ANSICON").is_some()
+    }
+
     fn enable_for_handle(handle: HANDLE) -> Result<()> {
         if handle == INVALID_HANDLE_VALUE || handle.is_null() {
             return Ok(());
@@ -1994,6 +1999,20 @@ fn ensure_virtual_terminal_processing() -> Result<()> {
         let mut mode = 0;
         if unsafe { GetConsoleMode(handle, &mut mode) } == 0 {
             return Ok(());
+        }
+
+        if !codex_utils_windows_version::supports_virtual_terminal_processing() {
+            // Windows 7/8/8.1 and Windows 10 RTM cannot enable VT processing
+            // through SetConsoleMode. ConEmu/ANSICON translate escape codes
+            // themselves; plain conhost does not, so surface an actionable
+            // error instead of the raw ERROR_INVALID_PARAMETER failure.
+            if ansi_wrapper_present() {
+                return Ok(());
+            }
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "Codex's interactive UI requires ANSI/VT console support, which is unavailable on this Windows version (Windows 10 version 1511 or newer is required). Run Codex inside an ANSI-capable terminal such as ConEmu or ANSICON, or use `codex exec` for non-interactive commands.",
+            ));
         }
 
         let requested = ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING;

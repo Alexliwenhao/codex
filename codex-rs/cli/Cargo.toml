@@ -124,6 +124,7 @@ uuid = { workspace = true, features = ["v4"] }
 tikv-jemallocator = { workspace = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
+codex-utils-windows-version = { workspace = true }
 codex_windows_sandbox = { package = "codex-windows-sandbox", path = "../windows-sandbox-rs" }
 windows-sys = { workspace = true, features = [
     "Win32_Foundation",

@@ -11,6 +11,11 @@ pub async fn run_windows_app_open_or_install(
     workspace: PathBuf,
     download_url_override: Option<String>,
 ) -> anyhow::Result<()> {
+    if codex_utils_windows_version::is_windows_8_or_older() {
+        anyhow::bail!(
+            "The Codex Desktop app requires Windows 10 or newer and is not available on Windows 7. Use the Codex CLI instead."
+        );
+    }
     let workspace_path = workspace.display().to_string();
     let display_workspace = display_workspace_path(&workspace);
     if codex_app_is_installed().await? {

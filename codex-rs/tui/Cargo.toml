@@ -175,6 +175,7 @@ zbus = "4.4.0"
 
 [target.'cfg(windows)'.dependencies]
 clipboard-win = "5.4.3"
+codex-utils-windows-version = { workspace = true }
 image = { workspace = true, features = ["bmp"] }
 which = { workspace = true }
 windows-sys = { workspace = true, features = [

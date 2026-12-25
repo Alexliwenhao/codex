@@ -50,6 +50,11 @@ enum SandboxSetupLevel {
 
 impl SandboxSetupCommand {
     fn setup_level(&self) -> anyhow::Result<SandboxSetupLevel> {
+        if codex_utils_windows_version::is_windows_8_or_older() {
+            anyhow::bail!(
+                "`codex sandbox setup` requires the Windows sandbox, which needs Windows 10 or newer and is unavailable on Windows 7"
+            );
+        }
         if self.elevated_sandbox_level {
             Ok(SandboxSetupLevel::Elevated)
         } else {

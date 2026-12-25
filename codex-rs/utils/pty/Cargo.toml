@@ -19,6 +19,7 @@ tempfile = { workspace = true }
 pretty_assertions = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
+codex-utils-windows-version = { workspace = true }
 filedescriptor = "0.8.3"
 lazy_static = { workspace = true }
 log = { workspace = true }

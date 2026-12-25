@@ -23,6 +23,13 @@ use windows_sys::Win32::System::Threading::OpenProcessToken;
 use windows_sys::Win32::System::Threading::PROCESS_QUERY_LIMITED_INFORMATION;
 
 pub(super) fn ensure_non_elevated_peer(socket: RawSocket) -> io::Result<()> {
+    // `SIO_AF_UNIX_GETPEERPID` and the AF_UNIX socket transport only exist on
+    // Windows 10 17063+. On older Windows (including Windows 7) the Unix
+    // domain socket layer is emulated with named pipes, so there is no socket
+    // peer PID to query here.
+    if codex_utils_windows_version::is_windows_8_or_older() {
+        return Ok(());
+    }
     let mut pid = 0u32;
     let mut returned = 0;
     if unsafe {

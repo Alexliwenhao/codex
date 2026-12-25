@@ -117,6 +117,13 @@ impl ProcessOwnedGrpcCodeModeSessionProvider {
 
 impl CodeModeSessionProvider for ProcessOwnedGrpcCodeModeSessionProvider {
     fn availability(&self) -> Result<(), String> {
+        // The code-mode host embeds V8 152, which requires Windows 10 or newer.
+        if codex_utils_windows_version::is_windows_8_or_older() {
+            return Err(
+                "code mode is not supported on this Windows version; Windows 10 or newer is required"
+                    .to_string(),
+            );
+        }
         if self.host_program.is_file() {
             return Ok(());
         }

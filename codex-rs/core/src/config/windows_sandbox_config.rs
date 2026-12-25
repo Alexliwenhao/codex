@@ -99,6 +99,20 @@ pub fn prepare_windows_sandbox_config(
     });
     apply_requirement_constrained_value("windows.sandbox", selected_mode, constraint, warnings)?;
     let effective_mode = *constraint.get();
+    // The Windows sandbox relies on Appx/WinRT packaging APIs and a packaged
+    // helper service, which do not exist on Windows 7/8/8.1. Degrade to an
+    // unsandboxed run with an explicit warning instead of failing at launch.
+    #[cfg(windows)]
+    if effective_mode.is_some() && !codex_utils_windows_version::supports_windows_sandbox() {
+        warnings.push(
+            "Windows sandbox is not supported on this Windows version (Windows 10 or newer is required); continuing without a sandbox".to_string(),
+        );
+        return Ok(PreparedWindowsSandboxConfig {
+            mode: None,
+            sandbox_type: SandboxType::None,
+            level: WindowsSandboxLevel::Disabled,
+        });
+    }
     let mode = if constraint.source.is_some() {
         effective_mode
     } else {

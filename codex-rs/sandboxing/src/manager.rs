@@ -56,7 +56,7 @@ pub fn get_platform_sandbox(windows_sandbox_enabled: bool) -> Option<SandboxType
     } else if cfg!(target_os = "linux") {
         Some(SandboxType::LinuxSeccomp)
     } else if cfg!(target_os = "windows") {
-        if windows_sandbox_enabled {
+        if windows_sandbox_enabled && codex_utils_windows_version::supports_windows_sandbox() {
             Some(SandboxType::WindowsRestrictedToken)
         } else {
             None
@@ -434,7 +434,10 @@ impl SandboxManager {
         if !self.should_sandbox(permission_profile, pref, has_managed_network_requirements) {
             return SandboxType::None;
         }
-        if cfg!(windows) && windows_sandbox_type == SandboxType::WindowsMxc {
+        if cfg!(windows)
+            && windows_sandbox_type == SandboxType::WindowsMxc
+            && codex_utils_windows_version::supports_windows_sandbox()
+        {
             return SandboxType::WindowsMxc;
         }
         get_platform_sandbox(windows_sandbox_type != SandboxType::None).unwrap_or(SandboxType::None)

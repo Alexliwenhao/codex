@@ -120,7 +120,11 @@ pub async fn spawn_process(request: SpawnRequest<'_>) -> Result<SpawnedProcess> 
         anyhow::bail!("Windows sandbox process spawn is unavailable on this platform");
     }
 
-    let spawned = if tty {
+    // ConPTY is unavailable before Windows 10 1809, so route interactive
+    // spawns through the pipe implementation on those hosts instead of
+    // failing while resolving `CreatePseudoConsole`.
+    let use_pty = tty && codex_utils_pty::conpty_supported();
+    let spawned = if use_pty {
         codex_utils_pty::pty::spawn_process(
             request.program,
             request.args,

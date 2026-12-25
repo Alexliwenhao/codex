@@ -2733,6 +2733,7 @@ dependencies = [
  "codex-utils-process",
  "codex-utils-pty",
  "codex-utils-redacted-string",
+ "codex-utils-windows-version",
  "codex-websocket-auth",
  "codex-windows-sandbox",
  "core_test_support",
@@ -3168,6 +3169,7 @@ dependencies = [
  "codex-utils-rustls-provider",
  "codex-utils-stream-parser",
  "codex-utils-string",
+ "codex-utils-windows-version",
  "codex-web-search-extension",
  "codex-windows-sandbox",
  "codex-windows-sandbox-test-support",
@@ -5203,6 +5205,7 @@ dependencies = [
  "codex-utils-home-dir",
  "codex-utils-path-uri",
  "codex-utils-pty",
+ "codex-utils-windows-version",
  "codex-windows-sandbox",
  "dunce",
  "libc",
@@ -5587,6 +5590,7 @@ dependencies = [
  "codex-utils-sandbox-summary",
  "codex-utils-sleep-inhibitor",
  "codex-utils-string",
+ "codex-utils-windows-version",
  "codex-websocket-client",
  "codex-windows-sandbox",
  "codex-worktree",
@@ -5676,6 +5680,7 @@ version = "0.0.0"
 dependencies = [
  "async-io",
  "codex-utils-path",
+ "codex-utils-windows-version",
  "libc",
  "pretty_assertions",
  "tempfile",
@@ -5970,6 +5975,7 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "codex-utils-cargo-bin",
+ "codex-utils-windows-version",
  "ctor 0.6.3",
  "filedescriptor",
  "lazy_static",
@@ -6042,6 +6048,10 @@ version = "0.0.0"
 dependencies = [
  "pretty_assertions",
 ]
+
+[[package]]
+name = "codex-utils-windows-version"
+version = "0.0.0"
 
 [[package]]
 name = "codex-v8-poc"
