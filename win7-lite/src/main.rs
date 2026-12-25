@@ -325,9 +325,14 @@ fn run_turn(config: &Config, messages: &mut Vec<Value>, prompt: &str) -> Result<
             .unwrap_or_default();
 
         let trimmed_content = content_text.trim();
-        let printed = !trimmed_content.is_empty();
-        if printed {
-            println!("{trimmed_content}");
+        if !trimmed_content.is_empty() {
+            // Windows 7 conhost.exe does not interpret ANSI/VT escape codes, so
+            // strip them unless an ANSI-capable wrapper (ConEmu/ANSICON) is active.
+            if ansi_wrapper_present() {
+                println!("{trimmed_content}");
+            } else {
+                println!("{}", strip_ansi(trimmed_content));
+            }
             let _ = std::io::stdout().flush();
         }
 
@@ -562,6 +567,49 @@ fn run_shell(command: &str, cwd: &Path) -> String {
     report
 }
 
+fn ansi_wrapper_present() -> bool {
+    env::var("ConEmuANSI")
+        .map(|value| value.eq_ignore_ascii_case("ON"))
+        .unwrap_or(false)
+        || env::var_os("ANSICON").is_some()
+}
+
+/// Remove ANSI/VT escape sequences (CSI, OSC and two-byte escapes) so output
+/// stays readable in Windows 7's conhost.exe, which has no VT processing.
+fn strip_ansi(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch != '\u{1b}' {
+            out.push(ch);
+            continue;
+        }
+        match chars.next() {
+            Some('[') => {
+                // Control Sequence Introducer: ESC [ parameters intermediates final
+                for c in chars.by_ref() {
+                    if ('\u{40}'..='\u{7e}').contains(&c) {
+                        break;
+                    }
+                }
+            }
+            Some(']') => {
+                // Operating System Command: ESC ] ... BEL or ESC \
+                let mut previous_esc = false;
+                for c in chars.by_ref() {
+                    if c == '\u{07}' || (previous_esc && c == '\\') {
+                        break;
+                    }
+                    previous_esc = c == '\u{1b}';
+                }
+            }
+            Some(_) => {} // two-byte escape
+            None => break,
+        }
+    }
+    out
+}
+
 fn truncate(value: &str, max_bytes: usize) -> String {
     if value.len() <= max_bytes {
         return value.to_string();
@@ -728,6 +776,20 @@ mod tests {
             "ab"
         );
         assert_eq!(message_content_text(None), "");
+    }
+
+    #[test]
+    fn strips_ansi_escape_sequences_for_conhost() {
+        let esc = '\u{1b}';
+        assert_eq!(
+            strip_ansi(&format!("{esc}[31mred{esc}[0m and {esc}[1;32mplain{esc}[0m")),
+            "red and plain"
+        );
+        assert_eq!(
+            strip_ansi(&format!("title{esc}]0;ignored\u{07} next")),
+            "title next"
+        );
+        assert_eq!(strip_ansi("no escapes"), "no escapes");
     }
 
     #[test]
