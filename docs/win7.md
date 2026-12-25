@@ -60,11 +60,24 @@ set OPENAI_API_KEY=sk-...
 codex-win7-lite.exe exec "List the files and summarize this repository."
 ```
 
-The lite binary was built successfully with Rust 1.70.0 and exercised against
-a mock Chat Completions server on Windows 10 (HTTP request -> `shell` tool
-call -> `cmd.exe` execution -> tool result -> final answer, exit 0). It has
-not yet been run on a real Windows 7 host; enable TLS 1.2 for HTTPS endpoints
-on Windows 7 SP1 as usual.
+The lite binary was built successfully with Rust 1.70.0 and exercised on
+Windows 10 against:
+
+- a mock Chat Completions server: HTTP request -> `shell` tool call ->
+  `cmd.exe` execution -> tool result -> final answer (`exit=0`,
+  `TOOL_OK: exit_code: 0 | stdout: | hello-from-win7-lite | stderr:`);
+- a failing `shell` command: exit code 3 and stderr were reported back to the
+  model (`TOOL_OK: exit_code: 3 | stdout: | out-line | stderr: | err-line`);
+- the interactive REPL (`run the echo test`, `/exit`), exit code 0;
+- the real `https://api.openai.com/v1/chat/completions` endpoint with an
+  invalid key: the request reached OpenAI over TLS and returned HTTP 401 with
+  the API's JSON error body (proving WinHTTP HTTPS works; no valid key was
+  available for a full live completion).
+
+PE inspection: `OSVersion=6.0`, `SubsystemVersion=6.0`, imports only
+`WINHTTP.dll`, `ntdll.dll`, `KERNEL32.dll`, `ADVAPI32.dll`, `bcrypt.dll`
+(all present on Windows 7 SP1). It has not yet been run on a real Windows 7
+host; enable TLS 1.2 for HTTPS endpoints on Windows 7 SP1 as usual.
 
 ## Installing on Windows 7
 
@@ -87,7 +100,8 @@ and prints the environment variables needed for an ANSI-capable terminal
 ## Verifying the compatibility layer
 
 ```powershell
-# Pure predicate and runtime tests (works on any Windows version):
+# Pure predicate and runtime tests (works on any Windows version; the runtime
+# test compares RtlGetVersion's build against the pure predicates):
 cargo test --manifest-path codex-rs\Cargo.toml -p codex-utils-windows-version
 
 # Check that the affected crates still compile on modern Windows:

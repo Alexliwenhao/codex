@@ -122,7 +122,9 @@ fn print_help() {
     println!("USAGE:");
     println!("  codex-win7-lite exec [OPTIONS] <PROMPT>...   Run one agent task and exit");
     println!("  codex-win7-lite                              Start an interactive prompt");
-    println!("  codex-win7-lite doctor                       Check Windows 7 environment readiness");
+    println!(
+        "  codex-win7-lite doctor                       Check Windows 7 environment readiness"
+    );
     println!("  codex-win7-lite --version                    Print version");
     println!();
     println!("EXEC OPTIONS:");
@@ -453,8 +455,12 @@ fn message_content_text(content: Option<&Value>) -> String {
 }
 
 fn parse_shell_arguments(arguments: &str) -> Result<String, String> {
-    let parsed: Value = serde_json::from_str(arguments)
-        .map_err(|error| format!("invalid shell arguments JSON: {error} (got {})", truncate(arguments, 300)))?;
+    let parsed: Value = serde_json::from_str(arguments).map_err(|error| {
+        format!(
+            "invalid shell arguments JSON: {error} (got {})",
+            truncate(arguments, 300)
+        )
+    })?;
     if let Some(command) = parsed.get("command").and_then(Value::as_str) {
         return Ok(command.to_string());
     }
@@ -686,4 +692,49 @@ fn windows_build_number() -> Option<u32> {
 #[cfg(not(windows))]
 fn windows_build_number() -> Option<u32> {
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn truncate_keeps_short_strings_and_marks_long_ones() {
+        assert_eq!(truncate("hello", 10), "hello");
+        let truncated = truncate("0123456789", 4);
+        assert!(truncated.starts_with("0123"));
+        assert!(truncated.ends_with("...[truncated]"));
+    }
+
+    #[test]
+    fn parses_shell_tool_arguments() {
+        assert_eq!(
+            parse_shell_arguments(r#"{"command":"dir /b"}"#).unwrap(),
+            "dir /b"
+        );
+        assert_eq!(parse_shell_arguments(r#"{"cmd":"echo hi"}"#).unwrap(), "echo hi");
+        assert!(parse_shell_arguments("{}").is_err());
+        assert!(parse_shell_arguments("not json").is_err());
+    }
+
+    #[test]
+    fn extracts_string_and_array_content() {
+        assert_eq!(
+            message_content_text(Some(&json!("plain text"))),
+            "plain text"
+        );
+        assert_eq!(
+            message_content_text(Some(&json!([{"type": "text", "text": "a"}, {"type": "text", "text": "b"}]))),
+            "ab"
+        );
+        assert_eq!(message_content_text(None), "");
+    }
+
+    #[test]
+    fn describes_known_windows_builds() {
+        assert_eq!(describe_build(7_601), "Windows 7");
+        assert_eq!(describe_build(9_200), "Windows 8 / 8.1");
+        assert_eq!(describe_build(10_240), "Windows 10");
+        assert_eq!(describe_build(26_300), "Windows 11 or newer");
+    }
 }

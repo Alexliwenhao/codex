@@ -53,8 +53,10 @@ cargo build --release --manifest-path win7-lite\Cargo.toml
 
 The release profile uses `crt-static` so the executable does not require the
 Visual C++ runtime redistributable on Windows 7. The produced PE header
-reports `SubsystemVersion 6.0` (Windows Vista/7 compatible) and has no
-`api-ms-win-core*` imports from the modern UCRT.
+reports `SubsystemVersion 6.0` (Windows Vista/7 compatible) and its import
+table contains only DLLs that ship with Windows 7 SP1:
+`WINHTTP.dll`, `ntdll.dll`, `KERNEL32.dll`, `ADVAPI32.dll`, `bcrypt.dll`.
+There are no `vcruntime*`, UCRT or `api-ms-win-*` imports.
 
 Copy `target\release\codex-win7-lite.exe` to the Windows 7 machine (for
 example with `scripts\install\install-win7.ps1 -CodexExe ...`).
@@ -99,6 +101,18 @@ On a Windows 10 development machine (the binary targets Windows 7):
   `TOOL_OK: exit_code: 0 | stdout: | hello-from-win7-lite | stderr:`,
   demonstrating the full HTTP → tool call → `cmd.exe` → tool result → final
   answer loop.
+- A failing shell command (`echo out-line & echo err-line 1>&2 & exit /b 3`)
+  returned `exit=0` from the CLI and `TOOL_OK: exit_code: 3 | stdout: | out-line | stderr: | err-line`
+  from the mock, proving exit codes and stderr are fed back to the model.
+- The interactive REPL (`run the echo test`, then `/exit`) printed the banner,
+  executed the tool and exited with code 0.
+- HTTPS/TLS over WinHTTP against the real `https://api.openai.com/v1/chat/completions`
+  endpoint with an invalid key returned `exit=1` and
+  `API request to https://api.openai.com/v1/chat/completions failed with HTTP 401: ... invalid_api_key`,
+  proving the TLS handshake, request formatting and HTTP error reporting work
+  (no real API key was used).
+- Import table parsed from the PE: `WINHTTP.dll`, `ntdll.dll`,
+  `KERNEL32.dll`, `ADVAPI32.dll`, `bcrypt.dll` only.
 
 It has **not** been run on a real Windows 7 machine in this environment; see
 `docs/win7.md` for remaining caveats (TLS 1.2 enablement, conhost plain-text

@@ -68,8 +68,8 @@ pub fn parse_url(url: &str) -> Result<ParsedUrl, String> {
 
 #[cfg(windows)]
 mod imp {
-    use super::ParsedUrl;
     use super::parse_url;
+    use super::ParsedUrl;
     use std::ffi::c_void;
     use std::io;
     use std::ptr;
@@ -233,8 +233,8 @@ mod imp {
             .collect();
         let headers_wide = wide(&headers_text);
         let body_bytes = body.as_bytes();
-        let body_len = u32::try_from(body_bytes.len())
-            .map_err(|_| "request body is too large".to_string())?;
+        let body_len =
+            u32::try_from(body_bytes.len()).map_err(|_| "request body is too large".to_string())?;
 
         // SAFETY: all buffers are valid for the duration of the call; the
         // WinHTTP handles are owned by the `Handle` guards above.
@@ -329,4 +329,41 @@ pub fn post_json(
         "HTTP transport is only implemented on Windows (url: {_url}, parsed: {})",
         parse_url(_url).map(|url| url.host).unwrap_or_default()
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_url;
+
+    #[test]
+    fn parses_https_with_default_port() {
+        let url = parse_url("https://api.openai.com/v1/chat/completions").unwrap();
+        assert!(url.secure);
+        assert_eq!(url.host, "api.openai.com");
+        assert_eq!(url.port, 443);
+        assert_eq!(url.path, "/v1/chat/completions");
+    }
+
+    #[test]
+    fn parses_http_with_custom_port() {
+        let url = parse_url("http://127.0.0.1:18089/v1/chat/completions").unwrap();
+        assert!(!url.secure);
+        assert_eq!(url.host, "127.0.0.1");
+        assert_eq!(url.port, 18089);
+        assert_eq!(url.path, "/v1/chat/completions");
+    }
+
+    #[test]
+    fn parses_ipv6_literal() {
+        let url = parse_url("http://[::1]:8080/v1").unwrap();
+        assert_eq!(url.host, "::1");
+        assert_eq!(url.port, 8080);
+        assert_eq!(url.path, "/v1");
+    }
+
+    #[test]
+    fn rejects_unsupported_scheme() {
+        assert!(parse_url("ftp://example.com").is_err());
+        assert!(parse_url("api.openai.com/v1").is_err());
+    }
 }

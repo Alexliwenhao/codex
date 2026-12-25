@@ -14,7 +14,9 @@ publish = false
 [workspace]
 
 [dependencies]
-# Pinned to versions whose MSRV is <= 1.70 (newer serde_core needs Rust 1.71+).
+# Pinned to versions whose MSRV is <= 1.70 (newer serde/serde_core/ryu need
+# Rust 1.71+). `serde`, `ryu` and `itoa` are direct pins so Cargo unifies the
+# transitive versions used by serde_json with these MSRV-compatible releases.
 serde = "=1.0.197"
 serde_json = "=1.0.114"
 ryu = "=1.0.15"

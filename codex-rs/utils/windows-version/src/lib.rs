@@ -175,9 +175,13 @@ mod tests {
 
     #[test]
     fn virtual_terminal_processing_requires_windows_10_1511() {
-        assert!(!build_supports_virtual_terminal_processing(WINDOWS_7_SP1_BUILD));
+        assert!(!build_supports_virtual_terminal_processing(
+            WINDOWS_7_SP1_BUILD
+        ));
         assert!(!build_supports_virtual_terminal_processing(10_240));
-        assert!(build_supports_virtual_terminal_processing(VIRTUAL_TERMINAL_MIN_BUILD));
+        assert!(build_supports_virtual_terminal_processing(
+            VIRTUAL_TERMINAL_MIN_BUILD
+        ));
     }
 
     #[test]
@@ -185,5 +189,24 @@ mod tests {
         assert!(!build_supports_windows_sandbox(WINDOWS_7_SP1_BUILD));
         assert!(!build_supports_windows_sandbox(WINDOWS_8_BUILD));
         assert!(build_supports_windows_sandbox(WINDOWS_10_BUILD));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn runtime_helpers_agree_with_detected_build() {
+        let build = windows_build_number().expect("RtlGetVersion should succeed on Windows");
+        assert!(build >= WINDOWS_7_RTM_BUILD);
+        assert_eq!(is_windows_7(), build_is_windows_7(build));
+        assert_eq!(is_windows_8_or_older(), build < WINDOWS_10_BUILD);
+        assert_eq!(supports_conpty(), build_supports_conpty(build));
+        assert_eq!(
+            supports_virtual_terminal_processing(),
+            build_supports_virtual_terminal_processing(build)
+        );
+        assert_eq!(
+            supports_windows_sandbox(),
+            build_supports_windows_sandbox(build)
+        );
+        assert_eq!(cached_build_number(), Some(build));
     }
 }
